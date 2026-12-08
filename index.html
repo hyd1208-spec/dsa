@@ -1,0 +1,319 @@
+
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1.0">
+
+  <title>카메라 테스트</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 30px 16px;
+      background: #111827;
+      color: white;
+      font-family: Arial, sans-serif;
+      text-align: center;
+    }
+
+    .container {
+      max-width: 650px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      font-size: 28px;
+      margin-bottom: 10px;
+    }
+
+    .description {
+      color: #9ca3af;
+      font-size: 14px;
+      margin-bottom: 25px;
+    }
+
+    .video-container {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #000;
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      border: 1px solid #374151;
+    }
+
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: none;
+    }
+
+    .placeholder {
+      color: #9ca3af;
+      font-size: 15px;
+      padding: 20px;
+    }
+
+    .buttons {
+      display: flex;
+      gap: 12px;
+      margin-top: 22px;
+    }
+
+    button {
+      flex: 1;
+      padding: 15px;
+      border: none;
+      border-radius: 10px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      color: white;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    #startBtn {
+      background: #16a34a;
+    }
+
+    #stopBtn {
+      background: #dc2626;
+    }
+
+    .status {
+      margin-top: 20px;
+      padding: 14px;
+      background: #1f2937;
+      border-radius: 10px;
+      font-size: 14px;
+      line-height: 1.6;
+      overflow-wrap: anywhere;
+    }
+
+    .privacy {
+      margin-top: 20px;
+      padding: 15px;
+      border: 1px solid #374151;
+      border-radius: 10px;
+      color: #d1d5db;
+      font-size: 13px;
+      line-height: 1.8;
+      text-align: left;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="container">
+
+    <h1>📷 카메라 테스트</h1>
+
+    <p class="description">
+      카메라를 켜고 실시간 영상을 확인하세요.
+    </p>
+
+    <div class="video-container">
+
+      <video
+        id="video"
+        autoplay
+        muted
+        playsinline>
+      </video>
+
+      <div class="placeholder" id="placeholder">
+        카메라가 꺼져 있습니다.
+      </div>
+
+    </div>
+
+    <div class="buttons">
+
+      <button id="startBtn">
+        카메라 켜기
+      </button>
+
+      <button id="stopBtn" disabled>
+        카메라 끄기
+      </button>
+
+    </div>
+
+    <div class="status" id="status" role="status"
+         aria-live="polite">
+      카메라 대기 중
+    </div>
+
+    <div class="privacy">
+      <strong>🔒 개인정보 보호 안내</strong><br>
+      • 카메라 영상만 실시간으로 표시합니다.<br>
+      • 마이크 및 오디오는 사용하지 않습니다.<br>
+      • 영상이나 사진을 저장하지 않습니다.<br>
+      • 외부 서버로 영상 데이터를 전송하지 않습니다.<br>
+      • 카메라를 끄면 카메라 스트림을 종료합니다.
+    </div>
+
+  </div>
+
+  <script>
+    const video = document.getElementById("video");
+    const placeholder =
+      document.getElementById("placeholder");
+
+    const startBtn = document.getElementById("startBtn");
+    const stopBtn = document.getElementById("stopBtn");
+    const status = document.getElementById("status");
+
+    let cameraStream = null;
+
+    // 카메라 시작
+    async function startCamera() {
+
+      if (cameraStream) {
+        return;
+      }
+
+      if (!navigator.mediaDevices ||
+          !navigator.mediaDevices.getUserMedia) {
+
+        status.textContent =
+          "오류: 카메라 기능을 지원하지 않는 브라우저입니다. HTTPS 환경에서 접속해 주세요.";
+
+        return;
+      }
+
+      startBtn.disabled = true;
+      status.textContent = "카메라 권한을 요청하고 있습니다.";
+
+      try {
+
+        cameraStream =
+          await navigator.mediaDevices.getUserMedia({
+
+            video: {
+              facingMode: "user"
+            },
+
+            audio: false
+
+          });
+
+        video.srcObject = cameraStream;
+
+        await video.play();
+
+        video.style.display = "block";
+        placeholder.style.display = "none";
+
+        startBtn.disabled = true;
+        stopBtn.disabled = false;
+
+        status.textContent =
+          "카메라가 정상적으로 실행 중입니다.";
+
+      } catch (error) {
+
+        cameraStream = null;
+
+        video.srcObject = null;
+        video.style.display = "none";
+        placeholder.style.display = "block";
+
+        startBtn.disabled = false;
+        stopBtn.disabled = true;
+
+        let message = "카메라 실행 중 오류가 발생했습니다.";
+
+        switch (error.name) {
+
+          case "NotAllowedError":
+          case "PermissionDeniedError":
+            message =
+              "카메라 권한이 거부되었습니다. 브라우저 설정에서 카메라 권한을 허용해 주세요.";
+            break;
+
+          case "NotFoundError":
+          case "DevicesNotFoundError":
+            message =
+              "카메라 장치를 찾을 수 없습니다. 카메라 연결 상태를 확인해 주세요.";
+            break;
+
+          case "NotReadableError":
+          case "TrackStartError":
+            message =
+              "카메라를 사용할 수 없습니다. 다른 앱에서 카메라를 사용 중인지 확인해 주세요.";
+            break;
+
+          case "OverconstrainedError":
+            message =
+              "요청한 카메라 설정을 지원하지 않습니다.";
+            break;
+
+          case "SecurityError":
+            message =
+              "보안 정책으로 카메라 접근이 차단되었습니다. HTTPS 환경을 확인해 주세요.";
+            break;
+
+          default:
+            message += " (" + error.name + ")";
+        }
+
+        status.textContent = message;
+
+      }
+
+    }
+
+    // 카메라 종료
+    function stopCamera() {
+
+      if (cameraStream) {
+
+        cameraStream.getTracks().forEach(track => {
+          track.stop();
+        });
+
+        cameraStream = null;
+      }
+
+      video.pause();
+      video.srcObject = null;
+
+      video.style.display = "none";
+      placeholder.style.display = "block";
+
+      startBtn.disabled = false;
+      stopBtn.disabled = true;
+
+      status.textContent =
+        "카메라가 종료되었습니다.";
+
+    }
+
+    // 버튼 이벤트
+    startBtn.addEventListener("click", startCamera);
+
+    stopBtn.addEventListener("click", stopCamera);
+
+    // 페이지를 떠날 때 카메라 종료
+    window.addEventListener("pagehide", stopCamera);
+
+  </script>
+
+</body>
+</html>
